@@ -1,0 +1,10 @@
+[project]
+name = "audio-filter"
+version = "0.1.0"
+description = "Real-time fun voice changer routed through BlackHole into Teams, Zoom, QuickTime, etc."
+requires-python = ">=3.10"
+dependencies = [
+    "numpy>=2.0",
+    "scipy>=1.13",
+    "sounddevice>=0.5",
+]

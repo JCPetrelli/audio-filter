@@ -1,0 +1,30 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+*.egg-info/
+build/
+dist/
+
+# Virtualenvs / uv
+.venv/
+venv/
+env/
+
+# Environment
+.env
+.env.local
+
+# Editors
+.idea/
+.vscode/
+*.swp
+*~
+
+# Node (just in case)
+node_modules/
