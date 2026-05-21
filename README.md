@@ -58,7 +58,10 @@ brew install blackhole-2ch
 
 macOS will prompt for system extension approval the first time. Go to **System
 Settings → Privacy & Security** and click **Allow** next to the BlackHole
-kernel extension message, then restart if prompted.
+kernel extension message.
+
+> **Restart required.** After approving the extension, restart your Mac before
+> continuing. BlackHole will not appear as an audio device until you do.
 
 ### Alternative: download the installer
 
