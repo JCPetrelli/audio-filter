@@ -44,6 +44,44 @@ between voices live during a call by pressing a number key.
 You don't need to install numpy/scipy/sounddevice yourself. `uv` handles that
 on first run from `pyproject.toml`.
 
+## Installing BlackHole
+
+BlackHole is a virtual audio driver. It creates a fake audio device that this
+script writes to, and any app that selects it as a microphone receives the
+filtered audio.
+
+### Install via Homebrew (recommended)
+
+```bash
+brew install blackhole-2ch
+```
+
+macOS will prompt for system extension approval the first time. Go to **System
+Settings → Privacy & Security** and click **Allow** next to the BlackHole
+kernel extension message, then restart if prompted.
+
+### Alternative: download the installer
+
+If you prefer not to use Homebrew, download the `.pkg` installer directly from
+[existential.audio/blackhole](https://existential.audio/blackhole/) and run it.
+
+### Verify it installed
+
+After installing (and restarting if macOS asked you to), confirm the device is
+visible:
+
+```bash
+just devices
+```
+
+You should see `BlackHole 2ch` in the list. If it's missing, restart your Mac
+and try again — the kernel extension sometimes loads only after a full reboot.
+
+> **Important:** leave your system *output* (System Settings → Sound → Output)
+> on your real speakers or headphones. BlackHole is only the microphone input
+> for other apps. If you accidentally route system output through BlackHole you
+> will hear nothing.
+
 ## Quick start
 
 From this folder:
