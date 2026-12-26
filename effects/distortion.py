@@ -9,16 +9,15 @@ class Distortion(Effect):
     """Soft-clipping overdrive via tanh saturation.
 
     Output is normalised by tanh(drive) so a higher drive adds grit without
-    runaway loudness.
+    exceeding full scale.
     """
 
     def __init__(self, samplerate: int, drive: float = 8.0):
         super().__init__(samplerate)
         self.drive = drive
-        self._norm = float(np.tanh(drive))
 
     def process(self, x: np.ndarray) -> np.ndarray:
-        return (np.tanh(self.drive * x) / self._norm).astype(np.float32)
+        return (np.tanh(self.drive * x) / np.tanh(self.drive)).astype(np.float32)
 
 
 class Radio(Effect):
@@ -32,13 +31,13 @@ class Radio(Effect):
         drive: float = 6.0,
     ):
         super().__init__(samplerate)
-        self.b, self.a = signal.butter(
-            4, [low_hz, high_hz], btype="band", fs=samplerate
+        self.drive = drive
+        self._sos = signal.butter(
+            4, [low_hz, high_hz], btype="bandpass", fs=samplerate, output="sos"
         )
         # Filter memory carried between blocks so the stream stays continuous.
-        self.zi = np.zeros(max(len(self.a), len(self.b)) - 1, dtype=np.float64)
-        self.drive = drive
+        self._state = np.zeros((len(self._sos), 2))
 
     def process(self, x: np.ndarray) -> np.ndarray:
-        filtered, self.zi = signal.lfilter(self.b, self.a, x, zi=self.zi)
+        filtered, self._state = signal.sosfilt(self._sos, x, zi=self._state)
         return np.tanh(self.drive * filtered).astype(np.float32)

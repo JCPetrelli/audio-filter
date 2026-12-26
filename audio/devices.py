@@ -2,34 +2,47 @@
 import sounddevice as sd
 
 
+class DeviceError(RuntimeError):
+    """The microphone or the virtual output device cannot be used."""
+
+
 def list_devices() -> str:
     """Return a human-readable table of all available audio devices."""
     return str(sd.query_devices())
 
 
-def find_input(name: str | None) -> int:
-    """Return the device index for the microphone.
+def device_name(index: int) -> str:
+    return sd.query_devices(index)["name"]
 
-    Uses the system default input when `name` is None.
+
+def find_devices(input_name: str | None, output_name: str) -> tuple[int, int]:
+    """Return the (microphone, virtual output) device indexes.
+
+    Uses the system default microphone when `input_name` is None.
     """
-    if name is None:
-        return int(sd.default.device[0])
-    return _find(name, want_input=True)
+    output_device = _find(output_name, "output")
+    input_device = _default_input() if input_name is None else _find(input_name, "input")
+    if input_device == output_device:
+        raise DeviceError(
+            f"'{device_name(input_device)}' is both the microphone and the output, "
+            "so the filter would hear itself. Select your real microphone in "
+            "System Settings → Sound → Input."
+        )
+    return input_device, output_device
 
 
-def find_output(name: str) -> int:
-    """Return the device index for the virtual output device (e.g. BlackHole)."""
-    return _find(name, want_input=False)
+def _default_input() -> int:
+    index = int(sd.default.device[0])
+    if index < 0:
+        raise DeviceError("No default microphone. Select one in System Settings → Sound → Input.")
+    return index
 
 
-def _find(name: str, want_input: bool) -> int:
-    name_lower = name.lower()
-    for idx, dev in enumerate(sd.query_devices()):
-        channels = dev["max_input_channels"] if want_input else dev["max_output_channels"]
-        if name_lower in dev["name"].lower() and channels > 0:
-            return idx
-    kind = "input" if want_input else "output"
-    raise RuntimeError(
-        f"No {kind} device matching '{name}' found. "
-        f"Run `python app.py --list` to see available devices."
+def _find(name: str, kind: str) -> int:
+    """Return the first device whose name contains `name` and has `kind` channels."""
+    for index, device in enumerate(sd.query_devices()):
+        if name.lower() in device["name"].lower() and device[f"max_{kind}_channels"] > 0:
+            return index
+    raise DeviceError(
+        f"No {kind} device matching '{name}' found. Run `just devices` to see the available devices."
     )

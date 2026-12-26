@@ -8,3 +8,10 @@ dependencies = [
     "scipy>=1.13",
     "sounddevice>=0.5",
 ]
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

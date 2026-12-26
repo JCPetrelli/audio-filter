@@ -1,15 +1,16 @@
 """Entry point: route the microphone through a voice filter into BlackHole.
 
 Examples:
-  uv run app.py                # interactive menu
+  uv run app.py                # start with the clean voice
   uv run app.py --preset 1     # start with Chipmunk loaded
   uv run app.py --list         # show audio devices and exit
 """
 import argparse
+import sys
 
 import sounddevice as sd
 
-from audio.devices import find_input, find_output, list_devices
+from audio.devices import DeviceError, device_name, find_devices, list_devices
 from audio.engine import AudioEngine
 from config import Config
 from presets import PRESETS, build_chain
@@ -17,12 +18,13 @@ from ui.controls import run_controls
 
 
 def _parse_args() -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description="Real-time fun voice filter for BlackHole.")
+    parser = argparse.ArgumentParser(description="Real-time voice filter for BlackHole.")
     parser.add_argument(
         "--preset",
         "-p",
         metavar="KEY",
         choices=list(PRESETS),
+        default="0",
         help="Start with this preset loaded (keys: " + ", ".join(PRESETS) + ").",
     )
     parser.add_argument(
@@ -33,36 +35,34 @@ def _parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
+def _run(config: Config, preset: str) -> None:
+    input_device, output_device = find_devices(
+        config.input_device_name, config.output_device_name
+    )
+    output_name = device_name(output_device)
+
+    # The preset is loaded before the stream starts, so the unfiltered voice
+    # is never sent first.
+    chain = build_chain(preset, config.samplerate)
+    with AudioEngine(config, input_device, output_device, chain) as engine:
+        print(f"Microphone : {device_name(input_device)}")
+        print(f"Output     : {output_name}")
+        print(f"Latency    : {engine.latency_ms:.0f} ms, plus the effects")
+        print(f"Preset     : {chain.name}")
+        print(f"\nSelect '{output_name}' as the microphone in your call app.")
+        run_controls(engine)
+
+
 def main() -> int:
     args = _parse_args()
-    config = Config()
-
     if args.list:
         print(list_devices())
         return 0
-
     try:
-        input_device = find_input(config.input_device_name)
-        output_device = find_output(config.output_device_name)
-    except RuntimeError as error:
-        print(f"Error: {error}")
+        _run(Config(), args.preset)
+    except (DeviceError, sd.PortAudioError) as error:
+        print(f"Error: {error}", file=sys.stderr)
         return 1
-
-    print(f"Microphone : {sd.query_devices(input_device)['name']}")
-    print(f"Output     : {sd.query_devices(output_device)['name']}")
-    print()
-    print("Point your call app's microphone at 'BlackHole 2ch'.")
-
-    engine = AudioEngine(config, input_device, output_device)
-    engine.start()
-    try:
-        if args.preset:
-            chain = build_chain(args.preset, config.samplerate)
-            engine.set_chain(chain)
-            print(f"Starting preset: {chain.name}\n")
-        run_controls(engine)
-    finally:
-        engine.stop()
     return 0
 
 

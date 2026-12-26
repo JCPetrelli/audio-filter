@@ -1,30 +1,49 @@
-"""Voice presets: named factories that build effect chains on demand.
+"""Voice presets: named recipes that build effect chains on demand."""
+from collections.abc import Callable
+from dataclasses import dataclass
 
-Each preset is a factory so that selecting it produces effects with fresh
-state (empty delay buffers, reset oscillators).
-"""
-from effects.base import Chain
+from effects.base import Chain, Effect
 from effects.distortion import Distortion, Radio
 from effects.echo import Echo
 from effects.pitch import PitchShift
 from effects.robot import Robot
 
-# key -> (display name, factory(samplerate) -> list[Effect])
+
+@dataclass(frozen=True)
+class Preset:
+    """A display name and a function that builds the effects for a sample rate.
+
+    The effects are built on each selection, so a preset always starts with
+    fresh state (empty delay buffers, reset oscillators).
+    """
+
+    name: str
+    effects: Callable[[int], list[Effect]]
+
+
+# The key is what the user types to select the preset.
 PRESETS = {
-    "0": ("Clean", lambda sr: []),
-    "1": ("Chipmunk", lambda sr: [PitchShift(sr, +7.0)]),
-    "2": ("Deep Villain", lambda sr: [PitchShift(sr, -6.0)]),
-    "3": ("Robot", lambda sr: [PitchShift(sr, -2.0), Robot(sr, 55.0)]),
-    "4": ("Radio", lambda sr: [Radio(sr), Distortion(sr, 4.0)]),
-    "5": ("Cave", lambda sr: [PitchShift(sr, -2.0), Echo(sr, 320.0, 0.4, 0.45)]),
-    "6": (
-        "Alien",
-        lambda sr: [PitchShift(sr, +4.0), Robot(sr, 90.0), Echo(sr, 160.0, 0.3, 0.35)],
-    ),
+    "0": Preset("Clean", lambda sr: []),
+    "1": Preset("Chipmunk", lambda sr: [PitchShift(sr, semitones=+7)]),
+    "2": Preset("Deep Villain", lambda sr: [PitchShift(sr, semitones=-6)]),
+    "3": Preset("Robot", lambda sr: [
+        PitchShift(sr, semitones=-2),
+        Robot(sr, carrier_hz=55),
+    ]),
+    "4": Preset("Radio", lambda sr: [Radio(sr), Distortion(sr, drive=4)]),
+    "5": Preset("Cave", lambda sr: [
+        PitchShift(sr, semitones=-2),
+        Echo(sr, delay_ms=320, feedback=0.4, mix=0.45),
+    ]),
+    "6": Preset("Alien", lambda sr: [
+        PitchShift(sr, semitones=+4),
+        Robot(sr, carrier_hz=90),
+        Echo(sr, delay_ms=160, feedback=0.3, mix=0.35),
+    ]),
 }
 
 
 def build_chain(key: str, samplerate: int) -> Chain:
-    """Construct the effect chain for a preset key."""
-    name, factory = PRESETS[key]
-    return Chain(name, factory(samplerate))
+    """Build the effect chain for a preset key."""
+    preset = PRESETS[key]
+    return Chain(preset.name, preset.effects(samplerate))

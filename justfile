@@ -17,6 +17,10 @@ devices:
 install:
     uv sync
 
+# Run the tests (no audio device needed).
+test:
+    uv run pytest -q
+
 # Tear down the local virtualenv created by uv.
 clean-venv:
     rm -rf .venv

@@ -1,4 +1,4 @@
-"""Echo / reverb-style effect using a feedback delay line."""
+"""Echo effect using a feedback delay line."""
 import numpy as np
 
 from effects.base import Effect
@@ -20,21 +20,22 @@ class Echo(Effect):
         mix: float = 0.5,
     ):
         super().__init__(samplerate)
-        self.size = max(1, int(delay_ms / 1000.0 * samplerate))
-        self.buf = np.zeros(self.size, dtype=np.float32)
-        self.pos = 0
         self.feedback = feedback
         self.mix = mix
+        self._line = np.zeros(max(1, int(delay_ms / 1000.0 * samplerate)), dtype=np.float32)
+        self._pos = 0
 
     def process(self, x: np.ndarray) -> np.ndarray:
         out = np.empty(len(x), dtype=np.float32)
-        buf, pos, size = self.buf, self.pos, self.size
-        feedback, mix = self.feedback, self.mix
-        # The feedback term is recursive, so this runs sample by sample.
-        for i in range(len(x)):
-            delayed = buf[pos]
-            out[i] = x[i] * (1.0 - mix) + delayed * mix
-            buf[pos] = x[i] + delayed * feedback
-            pos = (pos + 1) % size
-        self.pos = pos
+        done = 0
+        # A run that stops at the end of the delay line never reads a sample
+        # it has just written, so each run can be computed as one array.
+        while done < len(x):
+            count = min(len(x) - done, len(self._line) - self._pos)
+            dry = x[done : done + count]
+            slot = self._line[self._pos : self._pos + count]
+            out[done : done + count] = dry * (1.0 - self.mix) + slot * self.mix
+            slot[:] = dry + slot * self.feedback
+            self._pos = (self._pos + count) % len(self._line)
+            done += count
         return out

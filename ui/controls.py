@@ -1,41 +1,48 @@
 """Interactive keyboard controls for switching voice presets."""
 from audio.devices import list_devices
+from audio.engine import AudioEngine
 from presets import PRESETS, build_chain
 
 
 def _menu() -> str:
-    lines = ["", "Voice presets — type a key then press Enter:"]
-    for key, (name, _) in PRESETS.items():
-        lines.append(f"  {key}  {name}")
-    lines.append("  l  list audio devices")
-    lines.append("  q  quit")
-    lines.append("")
-    return "\n".join(lines)
+    presets = [f"  {key}  {preset.name}" for key, preset in PRESETS.items()]
+    return "\n".join([
+        "",
+        "Voice presets: type a key, then press Enter.",
+        *presets,
+        "  l  list audio devices",
+        "  q  quit",
+        "",
+    ])
 
 
-def run_controls(engine) -> None:
-    """Block on stdin, switching the engine's effect chain on each command.
+def run_controls(engine: AudioEngine) -> None:
+    """Read commands from stdin until the user quits.
 
-    The audio runs in its own callback thread, so changing presets here takes
-    effect immediately without interrupting the stream.
+    The audio runs in its own thread, so waiting for input here does not
+    interrupt the stream.
     """
     print(_menu())
     while True:
         try:
-            cmd = input("voice> ").strip().lower()
+            command = input("voice> ").strip().lower()
         except (EOFError, KeyboardInterrupt):
+            print()
             break
-        if cmd in ("q", "quit", "exit"):
+        if command in ("q", "quit", "exit"):
             break
-        if cmd == "":
-            continue
-        if cmd == "l":
-            print(list_devices())
-            continue
-        if cmd in PRESETS:
-            chain = build_chain(cmd, engine.config.samplerate)
+        if command in PRESETS:
+            chain = build_chain(command, engine.samplerate)
             engine.set_chain(chain)
             print(f"  -> {chain.name}")
-        else:
-            print(f"  unknown command: {cmd!r} (type a preset key, l, or q)")
-    print("Stopping…")
+        elif command == "l":
+            print(list_devices())
+        elif command:
+            print(f"  unknown command: {command!r} (type a preset key, l, or q)")
+        _print_problems(engine)
+    _print_problems(engine)
+
+
+def _print_problems(engine: AudioEngine) -> None:
+    for problem in engine.take_problems():
+        print(f"  warning: {problem}")
